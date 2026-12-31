@@ -494,8 +494,10 @@ def sheet_kit():
         im = cast.frame('adorninho', k, 'smash', 2, 'n')
         rx, ry = cast.racket_at('adorninho', k, 'smash', 2, 'n')
         cx, cy = 56 + rx, cast.FEET - ry
-        r = im.crop((int(cx) - 11, int(cy) - 9, int(cx) + 9, int(cy) + 13)).resize((60, 66), Image.NEAREST)
-        K.lay(out, r, 10 + i * 53, 178)
+        r = im.crop((int(cx) - 9, int(cy) - 9, int(cx) + 9, int(cy) + 11))
+        r.paste((0, 0, 0, 0), (0, 12, 6, 20))          # his hair, which is beside it
+        r = r.resize((54, 60), Image.NEAREST)
+        K.lay(out, r, 11 + i * 53, 181)
     for i in range(4):
         b = K.ball(i, True)
         K.lay(out, b.resize((b.width * 2, b.height * 2), Image.NEAREST), 334 + i * 34, 188)
