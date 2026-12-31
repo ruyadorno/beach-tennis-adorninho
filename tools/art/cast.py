@@ -25,9 +25,9 @@ _mem = {}
 
 # How somebody is turned: body and head, in degrees. 0 is the profile, 90 faces us, -90 has his back to us.
 # 'n' plays from the near side of the net, looking away over his right shoulder. 's' plays from the far side.
-WAY = {'n': (-62, -50), 's': (62, 68), 'nn': (-90, -90), 'ss': (90, 90), 'e': (22, 40), 'w': (158, 140), 'ne': (-38, -26), 'nw': (-142, -154), 'se': (40, 52), 'sw': (140, 128)}
+WAY = {'n': (-62, -50), 's': (62, 68), 'nl': (-118, -130), 'sl': (118, 112), 'nn': (-90, -90), 'ss': (90, 90), 'e': (22, 40), 'w': (158, 140), 'ne': (-38, -26), 'nw': (-142, -154), 'se': (40, 52), 'sw': (140, 128)}
 
-LEFT = {'n': (-118, -130), 's': (118, 112)}      # for what is hit on the other side of the body, which would hide it
+LEFT = {'nl': (-118, -130), 'sl': (118, 112), 'n': (-118, -130), 's': (118, 112)}      # for what is hit on the other side of the body, which would hide it
 BACKHANDED = ('backhand', 'veronica')
 
 # An outfit: pattern, three colours, shorts, visor and the racket's edge. One colour family to a pair.

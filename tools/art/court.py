@@ -77,13 +77,18 @@ def sand(place):
     return _c[key]
 
 
-def beach(out, t):
-    sky, clouds, coast, sea, crowd, palms = (art('beach-noon-' + k) for k in ('sky', 'clouds', 'coast', 'sea', 'crowd', 'palms'))
+def beach(out, t, still=None):
+    """still: 'back' is what is behind the waves, 'front' what is before them. The game draws the waves itself."""
+    sky, clouds, coast, sea = (art('beach-noon-' + k) for k in ('sky', 'clouds', 'coast', 'sea'))
     hz = 30
+    if still == 'front':
+        return shore(out, t)
     out.paste(sky.crop((0, 106 - hz, V, 106)), (0, 0))
     lay(out, clouds.crop((90, 30, 330, 81)), -10 + t * 0.6, -12)
     lay(out, coast.crop((60, 0, 300, 52)), 0, hz - 52)
     lay(out, sea.crop((0, 0, V, 54)).resize((V, 24), Image.NEAREST), 0, hz)
+    if still == 'back':
+        return
     d = ImageDraw.Draw(out)
     r = random.Random(4)
     for i in range(16):            # light on the water, and waves coming in
@@ -95,6 +100,11 @@ def beach(out, t):
         y = hz + 10 + 11 * q
         pts = [(x, y + 1.0 * math.sin(x / 17 + k * 2 + t)) for x in range(0, V + 6, 6)]
         d.line(pts, fill=(255, 255, 255, 255), width=1 + (q > 0.5))
+    shore(out, t)
+
+
+def shore(out, t):
+    crowd, palms, d = art('beach-noon-crowd'), art('beach-noon-palms'), ImageDraw.Draw(out)
     top, s = sand('beach')
     out.paste(s, (0, top))
     d.line([(x, top + 0.9 * math.sin(x / 15 + t * 1.2)) for x in range(0, V + 6, 6)], fill=(255, 255, 255, 255), width=2)

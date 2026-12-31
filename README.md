@@ -2,9 +2,43 @@
 
 Two-a-side beach tennis with Adorninho, in the console of [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho).
 
-**Status: mockups, for review.** There is no game here yet. The pictures in [`docs/design/`](docs/design/) are drawn by the scripts in `tools/art/`, and the points in the clips are written by hand.
+**Status: proof of concept.** One match can be played, best of three games on the beach: Adorninho and Bia against Trança and Nina, in English, Portuguese and French. The classes, the other courts, partners and outfits, the album and the rest are still mockups.
 
-![A point in the mockup](docs/design/clip-console.gif)
+![The proof of concept](docs/design/poc.png)
+
+## Playing it
+
+```
+npm ci
+npm run dev        # then open the address it prints
+npm run build      # a static page in dist/
+```
+
+| | |
+| --- | --- |
+| Blue joystick | Run. While a button is held, and as the ball is hit, it aims |
+| Yellow, touch | A short drop. Still held when the ball is hit, a lob |
+| Green, power | A firm volley. On a high ball, a smash |
+| Either, nearly out of reach | A dive |
+| Serve | Hold a button to fill the bar, aim, let go. Too full is a risk |
+
+On a keyboard the arrows run and aim, **A** is yellow and **S** is green. A gamepad does the same with its stick and its bottom and right buttons. `P` or `Esc` pauses.
+
+The ring on the sand is where to stand. It closes as the ball arrives, and the best moment to press is just before it has closed. Yellow is Adorninho's ball, red is one he can smash, white is his partner's, and a cross is a ball going out.
+
+The ball never bounces: a side has one touch to send it back. Points go 15, 30, 40, and at 40-40 the next one takes the game.
+
+## How it is built
+
+- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the flight of the ball, `player.ts` how a racket meets it, `brain.ts` how everybody but Adorninho decides, `score.ts` the score. The same seed and the same orders always play the same match.
+- `src/tuning.ts`: every speed, distance and timing, and how good the partner and the rivals are.
+- `src/input/`: the joystick, the two buttons, the keyboard and the gamepad, as one order for the match.
+- `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot. The songs are borrowed from the beach soccer game for now.
+- `public/assets/` is painted by `python3 tools/art/export.py`.
+
+`?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho and `&seed=3` repeats a match. `?match` skips the title.
+
+Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
 
 ## Drawing the mockups
 
