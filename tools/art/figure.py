@@ -265,6 +265,9 @@ def build(outfit='office', pose=None):
             S.sphere(B((2.3 + 4.0 * math.cos(a), 25.0 - 1.9 * math.cos(a), 4.7 * math.sin(a))), 0.9, 'bead')
     if aloha or kit:
         S.cone(B((0, 12.6, 0)), B((0, 14.6 if aloha else 13.6, 0)), 5.7 * (1 + (bulk - 1) * 0.45), 5.6 * (1 + (bulk - 1) * 0.7), 'sh' if kit else 'shorts', 'pelvis')
+    if kit and P.get('skirt'):      # short and flared, and it swings a little
+        w_ = P['skirt']
+        S.cone(B((0, 14.0, 0)), B((-0.3, 10.4, 0)), 5.3, 6.9 + w_, 'sh', 'pelvis')
     if rip:
         op = P.get('open', 1.0)   # how far the shirt halves are thrown open
         for sg in (1, -1):
@@ -444,6 +447,8 @@ def build(outfit='office', pose=None):
             dot = np.zeros(len(p), bool)
             for x_, y_ in ((2.6, 0), (0, 0), (-2.6, 0), (1.3, 1.9), (1.3, -1.9), (-1.3, 1.9), (-1.3, -1.9)):
                 dot |= (a_ - x_) ** 2 + (b_ - y_) ** 2 < 0.72 ** 2
+            print_ = (a_ + b_ * 0.55 < -1.7) | (np.abs(a_ + b_ * 0.55 - 3.4) < 0.55)      # rackets are printed: the foot of the face and a slash over it
+            mat = np.where((mat == names.index('face')) & print_ & ~dot, names.index('rim'), mat)
             mat = np.where((mat == names.index('face')) & dot, names.index('hole'), mat)
         if kit:
             return dress(p, mat, names)

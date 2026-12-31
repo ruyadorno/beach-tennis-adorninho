@@ -168,7 +168,7 @@ def scorebug(im, score):
         d.rectangle([7, y, 9, y + 6], fill=col)
         text(im, 13, y + 1, '%s %s' % names[:2], WHI, 'tiny')
         if serving == i:
-            d.rectangle([48, y + 2, 50, y + 4], fill=(255, 226, 58, 255)), d.rectangle([50, y + 2, 50, y + 4], fill=(255, 122, 26, 255))
+            d.rectangle([48, y + 2, 50, y + 4], fill=(221, 226, 26, 255)), d.rectangle([50, y + 2, 50, y + 4], fill=(255, 122, 26, 255))
         text(im, 56, y, str(games[i]), (190, 180, 240, 255), 'arcade')
         text(im, 89 - text_width(pts[i], 'arcade'), y, pts[i], YEL, 'arcade')
 

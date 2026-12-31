@@ -14,7 +14,7 @@ import cast
 sys.path.append(os.path.join(cast.SOCCER, 'tools', 'art'))
 import pitch                                   # noqa: E402  the soccer game's sand, boards and stand
 import scene as UI                             # noqa: E402  and its panels, legends and light
-from paint import C, Painter, pixels, pop      # noqa: E402
+from paint import C, Painter, pixels, pop, text      # noqa: E402
 
 V = 240
 LONG, HALF = 16.0, 4.0
@@ -64,11 +64,15 @@ def sand(place):
         out = Image.new('RGBA', (V, V - top))
         body = s.crop((60, 8, 60 + V, 8 + 142))
         out.paste(body, (0, 0)), out.paste(s.crop((130, 20, 130 + V, 20 + 60)), (0, 130))
+        if place == 'arena':        # brought in by the lorry: nearly white, and cool
+            grey = out.convert('L').point(lambda v: max(0, min(255, int(214 + (v - 214) * 0.8))))
+            out = Image.merge('RGBA', [grey.point(lambda v, k=k: min(255, int(v * k))) for k in (1.02, 0.995, 1.01)] + [out.getchannel('A')])
         r = random.Random(7)
         d = ImageDraw.Draw(out)
+        dark, pale = ((168, 158, 168, 255), (240, 236, 240, 255)) if place == 'arena' else ((206, 160, 98, 255), (255, 244, 208, 255))
         for _ in range(150):       # it has been played on: feet, and the marks of dives
             x, y = r.uniform(24, 216), r.uniform(34, 178)
-            d.line([(x, y), (x + r.choice((2, 3, 4)), y)], fill=(206, 160, 98, 255)), d.line([(x, y + 1), (x + 3, y + 1)], fill=(255, 244, 208, 255))
+            d.line([(x, y), (x + r.choice((2, 3, 4)), y)], fill=dark), d.line([(x, y + 1), (x + 3, y + 1)], fill=pale)
         _c[key] = (top, out)
     return _c[key]
 
@@ -116,8 +120,13 @@ def arena(out, t):
         d.point([(x + k, 20 + 6 * math.sin(((x + k) % 80) / 80 * math.pi)) for k in range(12)], fill=(40, 24, 50, 255))
         on = (x // 12 + int(t * 2)) % 5 != 0
         d.rectangle([x - 1, y, x + 1, y + 2], fill=((255, 236, 150, 255), (255, 130, 160, 255), (130, 230, 240, 255))[x // 12 % 3] if on else (150, 110, 90, 255))
-    b = pitch.boards(480, t, 'led')
-    out.paste(b.crop((0, 0, V, b.height)), (0, 45))
+    for x in range(0, V, 4):                                              # a fence of wooden slats, with the name painted on by hand
+        c = ((154, 133, 103), (134, 112, 84), (166, 146, 114))[(x * 7 // 4) % 3]
+        d.rectangle([x, 45 + (x // 4) % 2, x + 2, 59], fill=c + (255,)), d.line([(x + 3, 46), (x + 3, 59)], fill=(70, 50, 48, 255))
+    d.rectangle([70, 46, 170, 57], fill=(74, 40, 40, 255), outline=(40, 22, 30, 255))
+    text(out, 121, 50, 'adorninho.com', (255, 236, 200, 255), 'tiny', center=True)
+    for x in (74, 166):
+        d.rectangle([x - 1, 50, x + 1, 52], fill=(255, 110, 150, 255)), d.point([(x, 51)], fill=(255, 226, 90, 255))
     top, s = sand('arena')
     out.paste(s, (0, top))
     for x in (14, 226):
@@ -138,13 +147,13 @@ def final(out, t, joy=False):
     fr = int(t * 5) % 12
     s = pitch.stand_strip(480, 0.95, fr, ('#ff3f8e', '#1fb7b0'), 'goal' if joy else '')
     out.alpha_composite(s.crop((160, 0, 160 + V, s.height)), (0, 14 - pitch.crowd.HEAD - 5))
-    b = pitch.boards(480, t, 'chita')
+    b = pitch.boards(480, t, 'led')
     out.paste(b.crop((0, 0, V, b.height)), (0, 45))
     top, sn = sand('final')
     out.paste(sn, (0, top))
 
 
-def tape(out, colour=(31, 111, 214, 255)):
+def tape(out, colour=(10, 122, 226, 255)):
     """Four lines of tape held down by hooks: it sags a little, and nothing is marked inside them."""
     d = ImageDraw.Draw(out)
     cs = [(-HALF, 0), (HALF, 0), (HALF, LONG), (-HALF, LONG)]
@@ -166,10 +175,10 @@ def tape(out, colour=(31, 111, 214, 255)):
             x, y = view(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
             y += 0.5 * math.sin(i * 0.06) if flat else 0
             x, y = int(round(x)), int(round(y))
-            d.rectangle([x, y, x + 1, y + (1 if a[1] == 0 and flat else 0)], fill=colour if i % 26 else (130, 180, 245, 255))
+            d.rectangle([x, y, x + 1, y + (1 if a[1] == 0 and flat else 0)], fill=colour if i % 26 else tuple((c + 255) // 2 for c in colour[:3]) + (255,))
 
 
-def net(out, shake=0.0, colour=(31, 111, 214, 255), at=0.5):
+def net(out, shake=0.0, colour=(10, 122, 226, 255), at=0.5, wood=(176, 144, 98, 255)):
     """Level all the way across, and open under the mesh, so that feet show."""
     lay_ = Image.new('RGBA', out.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lay_)
@@ -189,7 +198,11 @@ def net(out, shake=0.0, colour=(31, 111, 214, 255), at=0.5):
         d.line([(x, yt - 1 + k), (x, yt + 3 + k)], fill=INK), d.line([(x, yt + k), (x, yt + 2 + k)], fill=colour), d.point([(x, yt + k)], fill=light)
         d.line([(x, yb - 1), (x, yb + 2)], fill=INK), d.line([(x, yb), (x, yb + 1)], fill=colour), d.point([(x, yb + 1)], fill=dark)
     for x in (x0, x1):
-        d.rectangle([x - 2, yt - 3, x + 2, yg + 1], fill=INK), d.rectangle([x - 1, yt - 2, x + 1, yg], fill=(214, 206, 226, 255)), d.line([(x + 1, yt - 2), (x + 1, yg)], fill=(140, 130, 168, 255))
+        lit, dim = tuple(min(255, int(c * 1.25)) for c in wood[:3]) + (255,), tuple(int(c * 0.68) for c in wood[:3]) + (255,)
+        d.rectangle([x - 3, yt - 9, x + 3, yg + 1], fill=INK), d.rectangle([x - 2, yt - 8, x + 2, yg], fill=wood)
+        d.line([(x - 2, yt - 8), (x - 2, yg)], fill=lit), d.line([(x + 2, yt - 8), (x + 2, yg)], fill=dim)
+        for y in range(yt - 2, yg, 13):
+            d.point([(x, y), (x, y + 1), (x + 1, y + 5)], fill=dim)
     out.alpha_composite(lay_)
 
 
@@ -209,7 +222,7 @@ def ball(k=0, big=False):
                 p, q = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
                 hot = p + 0.42 * math.sin(q * 2.6) > 0
                 lit = u * 0.5 + v * 0.86
-                c = ((255, 122, 26), (255, 160, 70), (206, 78, 16)) if hot else ((255, 226, 58), (255, 246, 150), (222, 170, 30))
+                c = ((254, 125, 1), (255, 168, 74), (204, 84, 6)) if hot else ((221, 226, 26), (244, 250, 140), (164, 178, 20))
                 im.putpixel((x, y), c[1 if lit < -0.45 else 2 if lit > 0.55 else 0] + (255,))
         _c[key] = pop(im, ink=(40, 16, 30))
     return _c[key]
@@ -233,6 +246,8 @@ def ring(out, x, d, k, colour, hot=False):
     out.alpha_composite(lay_)
 
 
+TAPE = {'beach': (10, 122, 226, 255), 'arena': (216, 52, 63, 255), 'final': (35, 34, 46, 255)}     # the tape on the sand and round the net
+POST = {'beach': (176, 144, 98, 255), 'arena': (154, 126, 90, 255), 'final': (96, 94, 112, 255)}      # two logs, and two proper posts
 PLACES = {'beach': beach, 'arena': arena, 'final': final}
 
 
@@ -245,7 +260,7 @@ def draw(place, t, men, ball_=None, spin=0, hero=None, trail=(), marks=(), puffs
     """One moment. ball_ is (x, d, z); trail the same, oldest first; marks are ring()s."""
     out = Image.new('RGBA', (V, V), (0, 0, 0, 255))
     PLACES[place](out, t, joy) if place == 'final' else PLACES[place](out, t)
-    tape(out)
+    tape(out, TAPE[place])
     for x, d, k in dents:
         pitch_dent(out, *view(x, d), k)
     for m in marks:
@@ -261,7 +276,7 @@ def draw(place, t, men, ball_=None, spin=0, hero=None, trail=(), marks=(), puffs
         items.append((ball_[1] - 0.25, 2, 'ball'))
     for _, _, o in sorted(items, key=lambda q: (-q[0], q[1])):
         if o == 'net':
-            net(out, shake, at=at)
+            net(out, shake, TAPE[place], at, POST[place])
         elif o == 'ball':
             for k, p in enumerate(trail):
                 x, y = view(*p)

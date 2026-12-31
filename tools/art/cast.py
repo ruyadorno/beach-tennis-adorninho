@@ -39,6 +39,9 @@ OUTFITS = {
     'limao':   dict(name='LIMAO', pattern='sash', a='#4cb83c', b='white', c='white', shorts='#1f5a34', hat='white', rim='#8ae03a'),
     'noite':   dict(name='NOITE', pattern='chest', a='black', b='#ffd23a', c='#ffd23a', shorts='black', hat='black', rim='#ffc830'),
 }
+# the skirt that goes with each: the strongest colour in a woman's outfit
+SKIRT = {'hibisco': '#ff3f8e', 'mar': '#1f6fd6', 'acai': '#a6e85a', 'caju': '#ffc23a', 'limao': '#a6e85a', 'noite': '#ffd23a'}
+SKIRTED = {'menina', 'vovo', 'palha', 'profa', 'jujuba', 'capita', 'duda', 'nina', 'sol', 'canhota'}
 # who wears a visor, over hair that has room for one
 VISOR = {'adorninho', 'menina', 'jujuba', 'duda', 'nina', 'capita', 'turista'}
 
@@ -55,6 +58,9 @@ def pose_of(who, outfit, anim, i, way):
         p['face'] = keep
     p['mats'] = dict(base.get('mats', {}), jA=clubs.tones(o['a']), jB=clubs.tones(o['b']), jC=clubs.tones(o['c']), sh=clubs.tones(o['shorts']), rim=clubs.tones(o['rim'])[1:])
     p['pattern'], p['trim'] = o['pattern'], True
+    if who in SKIRTED:
+        p['skirt'] = (0, 0.5, 0.9, 0.5)[i % 4] if anim in ('run', 'back', 'side', 'smash', 'serve', 'celebrate') else 0.2
+        p['mats']['sh'] = clubs.tones(SKIRT[outfit])
     if who in VISOR:
         p['visor'] = True
         p['mats']['hat'] = clubs.tones(o['hat'])[1:]

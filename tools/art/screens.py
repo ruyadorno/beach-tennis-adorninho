@@ -240,7 +240,7 @@ def cup(im, x, y):
     P.gpoly([(7, 2), (27, 2), (25.4, 14), (20, 21), (14, 21), (8.6, 14)], g, horizontal=True)
     P.grad(15.4, 21, 18.6, 29, g, horizontal=True)
     P.rr((9, 29, 25, 33), 1.4, C('#e0a020')), P.rr((6.6, 33, 27.4, 38), 1.4, C('#5a3018'))
-    P.ell((14, 6.4, 20, 12.4), C('#ffe23a')), P.ell((16.6, 7, 20, 12), C('#ff7a1a'))
+    P.ell((14, 6.4, 20, 12.4), C('#dde21a')), P.ell((16.6, 7, 20, 12), C('#fe7d01'))
     im.alpha_composite(K.pop(pixels(P, colors=14)), (x - 17, y - 20))
 
 
@@ -359,7 +359,7 @@ def sticker(k):
             d.line([(x, 15), (x, 31)], fill=(230, 236, 255, 150))
         for y in range(19, 32, 5):
             d.line([(0, y), (31, y)], fill=(230, 236, 255, 150))
-        d.rectangle([0, 12, 31, 15], fill=(31, 111, 214, 255), outline=INK), K.lay(f, K.ball(2, True), 8, 0)
+        d.rectangle([0, 12, 31, 15], fill=K.TAPE['beach'], outline=INK), K.lay(f, K.ball(2, True), 8, 0)
     elif k == 'forty':
         big(f, 17, 6, '40', WHI, True, shadow=INK), big(f, 17, 17, '40', YEL, True, shadow=INK)
     elif k == 'love':
@@ -416,7 +416,7 @@ def sideways():
     im.paste(s.crop((cam + 200, 0, cam + 440, s.height)), (0, A.BACK)), im.paste(A.sea(im, cam, 1.0))
     P = lambda x, y, z=0: (120 + x * 24 + (150 - y) * 0.2, y - z)      # noqa: E731
     d = ImageDraw.Draw(im)
-    blue = (31, 111, 214, 255)
+    blue = K.TAPE['beach']
     for y in (98, 200):
         d.line([P(-8, y), P(8, y)], fill=blue, width=2)
     men = [('tranca', 'mar', 2.6, 118, 'ready', 0, 'w'), ('nina', 'mar', 3.2, 172, 'forehand', 1, 'w'), ('menina', 'hibisco', -3.7, 122, 'ready', 0, 'e'), ('adorninho', 'hibisco', -1.7, 176, 'smash', 2, 'e')]
@@ -436,7 +436,7 @@ def sideways():
             d.line([quad(k0, z), quad(k1, z)], fill=blue, width=3)
     mesh(0, 1)
     for q in (far, near):
-        d.rectangle([q[0] - 2, q[1] - 48, q[0] + 2, q[1]], fill=INK), d.rectangle([q[0] - 1, q[1] - 47, q[0] + 1, q[1] - 1], fill=(214, 206, 226, 255))
+        d.rectangle([q[0] - 2, q[1] - 48, q[0] + 2, q[1]], fill=INK), d.rectangle([q[0] - 1, q[1] - 47, q[0] + 1, q[1] - 1], fill=K.POST['beach'])
     for p in sorted(men, key=lambda m: m[3]):
         x, y = P(p[2], p[3], 12 if p[4] == 'smash' else 0)
         K.lay(im, cast.frame(p[0], p[1], p[4], p[5], p[6]), round(x) - 56, round(y) - cast.FEET)
