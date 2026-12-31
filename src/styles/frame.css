@@ -479,7 +479,7 @@ button {
 }
 #frame.wide #hud {
   width: min(calc(1560 * var(--u)), calc(100vw - 150 * var(--u)));
-  grid-template-columns: minmax(0, 1fr) calc(372 * var(--u)) calc(190 * var(--u)) calc(284 * var(--u)) calc(334 * var(--u));
+  grid-template-columns: minmax(0, 1fr) calc(412 * var(--u)) calc(190 * var(--u)) calc(278 * var(--u)) calc(334 * var(--u));
   grid-template-rows: calc(96 * var(--u));
   column-gap: calc(18 * var(--u));
   align-items: center;
