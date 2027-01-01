@@ -1,3 +1,4 @@
+import { letGo } from './engine';
 import type { NoteEvent } from './notes';
 
 /**
@@ -113,6 +114,7 @@ export class Voices {
         depth.gain.setValueAtTime(0, t);
         depth.gain.linearRampToValueAtTime(e.freq! * 0.012, t + dur * 0.5);
         lfo.connect(depth).connect(osc.frequency);
+        letGo(lfo, depth);
         lfo.start(t);
         lfo.stop(t + dur + 0.05);
       }
@@ -131,6 +133,7 @@ export class Voices {
     g.gain.exponentialRampToValueAtTime(peak * 0.55, t + hold * 0.7);
     g.gain.exponentialRampToValueAtTime(0.0001, t + hold);
     osc.connect(g).connect(out);
+    letGo(osc, g);
     osc.start(t);
     osc.stop(t + hold + 0.02);
   }
@@ -145,6 +148,7 @@ export class Voices {
     g.gain.setValueAtTime(peak, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + ring);
     osc.connect(g).connect(this.out);
+    letGo(osc, g);
     osc.start(t);
     osc.stop(t + ring + 0.02);
   }
@@ -166,6 +170,7 @@ export class Voices {
     }
     g.gain.exponentialRampToValueAtTime(0.001, t + len);
     src.connect(f).connect(g).connect(this.out);
+    letGo(src, f, g);
     src.start(t, (step * 0.013) % 0.5, len + 0.02);
   }
 
@@ -179,6 +184,7 @@ export class Voices {
     g.gain.linearRampToValueAtTime(peak, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
     osc.connect(g).connect(this.out);
+    letGo(osc, g);
     osc.start(t);
     osc.stop(t + ring + 0.02);
   }
@@ -200,6 +206,7 @@ export class Voices {
     g.gain.setValueAtTime(peak, t + hold * 0.6);
     g.gain.exponentialRampToValueAtTime(0.0001, t + hold);
     osc.connect(f).connect(g).connect(this.out);
+    letGo(osc, f, g);
     osc.start(t);
     osc.stop(t + hold + 0.02);
   }

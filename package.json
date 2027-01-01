@@ -1,12 +1,12 @@
 {
   "name": "beach-tennis-adorninho",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Adorninho's Beach Tennis: two-a-side beach tennis in the browser.",
   "type": "module",
   "homepage": "https://ruyadorno.com",
   "author": "Ruy Adorno (https://ruyadorno.com)",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",

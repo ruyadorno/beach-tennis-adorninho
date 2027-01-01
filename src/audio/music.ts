@@ -1,66 +1,71 @@
-import { audio } from './engine';
-import type { NoteEvent, Song } from './notes';
+import { audio, whiteNoise } from './engine';
+import type { Song } from './notes';
 import { Voices } from './voices';
 
 /**
- * Plays a Song on the voices of `voices.ts`. Notes are scheduled a little ahead of time
- * on the audio clock, so the beat stays steady whatever the frame rate does.
+ * Plays a Song round and round. It is written on the voices of `voices.ts` once, into a buffer with no
+ * speaker, and that is what plays: making each note as it was due took some seventy pieces of sound a
+ * second for as long as a match lasts, and an iPhone gave up before the end of one.
  */
-const LOOKAHEAD = 0.2; // seconds scheduled ahead
-const TICK = 50; // ms between scheduling passes
+
+/** Songs kept once written, a few megabytes each: the one that plays and the one before it. */
+const KEPT = 2;
+
+/** One round of a song, with the end of the round before still ringing over its start. */
+export async function write(song: Song, rate: number): Promise<AudioBuffer> {
+  const stepDur = 60 / song.bpm / 4;
+  const round = Math.round(song.steps * stepDur * rate);
+  const ctx = new OfflineAudioContext(1, round * 2, rate);
+  const voices = new Voices(ctx, ctx.destination, whiteNoise(ctx));
+  for (const again of [0, 1]) for (const e of song.events) voices.play(e, (e.step + again * song.steps) * stepDur, stepDur);
+  const twice = await ctx.startRendering();
+  const once = ctx.createBuffer(1, round, rate);
+  once.copyToChannel(twice.getChannelData(0).subarray(round), 0);
+  return once;
+}
 
 class MusicPlayer {
   private song?: Song;
-  private byStep: NoteEvent[][] = [];
-  private step = 0;
-  private nextTime = 0;
-  private timer?: number;
-  private voices?: Voices;
-  private voicesOf?: AudioContext;
+  private source?: AudioBufferSourceNode;
+  private ctx?: AudioContext;
+  private readonly written = new Map<Song, Promise<AudioBuffer>>();
 
-  get playing(): string | undefined {
-    return this.timer === undefined ? undefined : this.song?.name;
-  }
-
-  /** Starts a song from the top, or carries on if it is already playing. */
+  /** Starts a song from the top, or carries on if it is already playing. It may be called at every frame. */
   play(song: Song): void {
-    if (!audio.ready || this.playing === song.name) return;
+    const { ctx } = audio;
+    // The engine can replace a context that got stuck, and then the song starts again in the new one.
+    if (!audio.ready || !ctx || (this.song === song && this.ctx === ctx)) return;
     this.stop();
     this.song = song;
-    this.byStep = Array.from({ length: song.steps }, () => []);
-    for (const e of song.events) this.byStep[e.step % song.steps]!.push(e);
-    this.step = 0;
-    this.tune(audio.ctx!);
-    this.nextTime = audio.ctx!.currentTime + 0.08;
-    this.timer = window.setInterval(() => this.schedule(), TICK);
+    this.ctx = ctx;
+    this.get(song, ctx.sampleRate).then(
+      (buffer) => {
+        if (this.song !== song || this.ctx !== ctx || this.source) return;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(audio.musicBus!);
+        source.start();
+        this.source = source;
+      },
+      // No music is better than no game.
+      () => this.written.delete(song),
+    );
   }
 
   stop(): void {
-    if (this.timer !== undefined) window.clearInterval(this.timer);
-    this.timer = undefined;
+    this.source?.stop();
+    this.source?.disconnect();
+    this.source = this.song = undefined;
   }
 
-  /** The instruments belong to a context, and the engine can replace a context that got stuck. True when they are new. */
-  private tune(ctx: AudioContext): boolean {
-    if (this.voices && this.voicesOf === ctx) return false;
-    this.voices = new Voices(ctx, audio.musicBus!, audio.noiseBuffer());
-    this.voicesOf = ctx;
-    return true;
-  }
-
-  private schedule(): void {
-    const ctx = audio.ctx;
-    const song = this.song;
-    if (!ctx || !song || ctx.state !== 'running') return;
-    if (this.tune(ctx)) this.nextTime = ctx.currentTime + 0.05;
-    const stepDur = 60 / song.bpm / 4;
-    // After a long stall (a hidden tab), pick the beat up from now instead of catching up.
-    if (this.nextTime < ctx.currentTime - 0.3) this.nextTime = ctx.currentTime + 0.05;
-    while (this.nextTime < ctx.currentTime + LOOKAHEAD) {
-      for (const e of this.byStep[this.step]!) this.voices!.play(e, this.nextTime, stepDur);
-      this.step = (this.step + 1) % song.steps;
-      this.nextTime += stepDur;
-    }
+  private get(song: Song, rate: number): Promise<AudioBuffer> {
+    const had = this.written.get(song);
+    this.written.delete(song);
+    const buffer = had ?? write(song, rate);
+    this.written.set(song, buffer);
+    for (const old of [...this.written.keys()].slice(0, -KEPT)) this.written.delete(old);
+    return buffer;
   }
 }
 

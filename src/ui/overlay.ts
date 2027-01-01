@@ -1,6 +1,7 @@
 import '@fontsource/press-start-2p/latin-400.css';
 import { app } from '../app';
 import { LANGS } from '../game/lang';
+import { install } from './install';
 import { LANG, STR, WORDS, switchLang } from '../strings';
 
 /**
@@ -48,6 +49,15 @@ export function setupOverlay(view: HTMLElement): void {
   const sound = button(menu, '', () => app.setSound(!app.soundOn));
   const tunes = button(menu, '', () => app.setMusic(!app.musicOn));
   const restart = button(menu, STR.pause.restart, () => go('restart'));
+  // Where the browser cannot be asked, the button says how it is done by hand.
+  let told = false;
+  const add = button(menu, STR.pause.install, () => {
+    if (install.way === 'press') install.ask();
+    else {
+      told = true;
+      render();
+    }
+  });
   const quit = button(menu, STR.pause.quit, () => go('quit'));
   button(menu, `${STR.pause.language}: ${STR.language}`, () => show(true));
 
@@ -63,14 +73,20 @@ export function setupOverlay(view: HTMLElement): void {
 
   const render = (): void => {
     root.hidden = !app.paused;
-    if (!app.paused) choosing = false;
+    if (!app.paused) choosing = told = false;
+    add.hidden = install.way === undefined || app.inMatch();
+    add.textContent = told ? STR.pause.byHand : STR.pause.install;
+    add.classList.toggle('told', told);
     menu.hidden = choosing;
     languages.hidden = !choosing;
-    restart.hidden = quit.hidden = !app.inMatch();
+    quit.hidden = !app.inMatch();
+    // A match of a run has no second start: one lost is the end of it.
+    restart.hidden = !app.inMatch() || !app.inPractice();
     const onOff = (on: boolean): string => (on ? STR.pause.on : STR.pause.off);
     sound.textContent = `${STR.pause.sound}: ${onOff(app.soundOn)}`;
     tunes.textContent = `${STR.pause.music}: ${onOff(app.musicOn)}`;
   };
   app.onChange(render);
+  install.onChange(render);
   render();
 }

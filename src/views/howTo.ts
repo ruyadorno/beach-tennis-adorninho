@@ -4,7 +4,7 @@ import { STR } from '../strings';
 import { RING } from './court';
 import { type Hint, INK, Layer } from './ui';
 
-/** The pages behind CONTROLS: what the console and the keys do, then what the ring says. */
+/** The last pages of the tips: what the console and the keys do, then what the ring says. */
 export const PAGES = 2;
 
 export function howTo(scene: Phaser.Scene, page: number): Layer {
@@ -13,7 +13,6 @@ export function howTo(scene: Phaser.Scene, page: number): Layer {
   l.panel(8, 8, VIEW - 16, 208, 0.95);
   if (page === 0) controls(l);
   else rings(l);
-  l.legend([{ intents: ['touch', 'power'], text: STR.how.go }], VIEW - 13);
   return l;
 }
 

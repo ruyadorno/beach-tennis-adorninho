@@ -148,6 +148,17 @@ class AudioEngine {
   }
 }
 
+/**
+ * Takes a sound apart once it has been heard. The browser would do it by itself some day, but a match is
+ * tens of thousands of sounds, and Safari lets them pile up until it runs out of memory.
+ */
+export function letGo(source: AudioScheduledSourceNode, ...rest: AudioNode[]): void {
+  const over = (): void => {
+    for (const n of [source, ...rest]) n.disconnect();
+  };
+  source.addEventListener('ended', over, { once: true });
+}
+
 /** One second of white noise, the same every time. */
 export function whiteNoise(ctx: BaseAudioContext): AudioBuffer {
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);

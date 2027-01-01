@@ -147,6 +147,13 @@ class Scene:
             return o.reshape(X.shape)
         mat, spec, lightv = full(mo, int), full(sp_), full(lv_)
         depth = Z0 - t
+        # a kit in no colours yet: which colour each pattern has here, for tools/art/code.py
+        coded = getattr(self, 'letters', None)
+        if coded is not None:
+            lets = np.zeros((len(coded), X.size), np.int8); lets[:, on] = coded
+            lets = lets.reshape((len(coded),) + X.shape)
+            ja_ = self.matnames.index('jA')
+            self.lit = np.zeros((h, w)); self.region = np.zeros((h, w), int)
         # ---- downsample to pixel art
         out = np.zeros((h, w, 4), np.uint8)
         matpx = -np.ones((h, w), int); dpx = np.full((h, w), -1e9)
@@ -167,13 +174,18 @@ class Scene:
                 if M['spec'] > 0 and sp * M['spec'] > 0.35: idx = nr - 1
                 out[j, i, :3] = ramp[idx]; out[j, i, 3] = 255
                 matpx[j, i] = m; dpx[j, i] = depth[sl][sel].mean()
+                if coded is not None:
+                    self.lit[j, i] = lv
+                    if m == ja_:
+                        for q in lets[(slice(None),) + sl][:, sel]:
+                            self.region[j, i] = self.region[j, i] * 3 + np.bincount(q, minlength=3).argmax()
         return out, matpx, dpx
 
     def outline_color(self, m):
         M = self.mats[self.matnames[m]]
         return M['outline'] if M['outline'] is not None else M['ramp'][0] * 0.55
 
-def finish(scene, out, matpx, dpx, inner=3.0, outer=True, self_lines=None):
+def finish(scene, out, matpx, dpx, inner=3.0, outer=True, self_lines=None, trace=None):
     """Selective outline: silhouette outline in a dark tone of the nearest material, inner lines at depth jumps."""
     h, w = matpx.shape
     res = out.copy()
@@ -187,16 +199,20 @@ def finish(scene, out, matpx, dpx, inner=3.0, outer=True, self_lines=None):
                     same = matpx[jj, ii] == matpx[j, i]
                     nm = scene.matnames[matpx[j, i]]
                     if same and self_lines and nm in self_lines and dpx[jj, ii] - dpx[j, i] > self_lines[nm]:
-                        res[j, i, :3] = scene.outline_color(matpx[j, i]); break
+                        res[j, i, :3] = scene.outline_color(matpx[j, i])
+                        if trace is not None: trace[j, i] = (2, j, i)
+                        break
                     if dpx[jj, ii] - dpx[j, i] > inner and not same:
                         res[j, i, :3] = (out[j, i, :3] * 0.45 + scene.outline_color(matpx[j, i]) * 0.55).astype(np.uint8)
+                        if trace is not None: trace[j, i] = (1, j, i)
                         break
             elif outer:
                 best = None
                 for dj, di in ((0, 1), (1, 0), (0, -1), (-1, 0)):
                     jj, ii = j + dj, i + di
                     if 0 <= jj < h and 0 <= ii < w and matpx[jj, ii] >= 0:
-                        if best is None or dpx[jj, ii] > best[0]: best = (dpx[jj, ii], matpx[jj, ii])
+                        if best is None or dpx[jj, ii] > best[0]: best = (dpx[jj, ii], matpx[jj, ii], jj, ii)
                 if best:
                     res[j, i, :3] = scene.outline_color(best[1]); res[j, i, 3] = 255
+                    if trace is not None: trace[j, i] = (2, best[2], best[3])
     return Image.fromarray(res, 'RGBA').copy()

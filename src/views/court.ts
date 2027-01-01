@@ -1,17 +1,19 @@
 import type Phaser from 'phaser';
-import { after, untilSand } from '../game/ball';
-import type { Match, Ring } from '../game/match';
-import { Beach } from './beach';
-import { Figure, type Sheets } from './people';
+import { type Flight, after, untilSand } from '../game/ball';
+import type { Ring } from '../game/match';
+import type { Instant } from '../game/replay';
+import { Figure } from './people';
 import { DEPTH, depthOf, place } from './project';
 import { Sand } from './sand';
+import { LIGHT, type Look, Scenery } from './scenery';
 import { INK } from './ui';
+import { sheetsOf } from './wardrobe';
 
 export const RING: Readonly<Record<Ring['kind'], number>> = { mine: 0xffd23a, smash: 0xff4a34, mate: 0xffffff, out: 0x6a5a78 };
 
-/** Everything on the sand, drawn from the match as it stands: the title and the match both use it. */
+/** Everything on the sand, drawn from one instant of a match, live or off the tape: whoever shows a match uses it. */
 export class Court {
-  readonly beach: Beach;
+  readonly scenery: Scenery;
   readonly sand: Sand;
   readonly figures: Figure[];
   private readonly ball: Phaser.GameObjects.Sprite;
@@ -22,14 +24,11 @@ export class Court {
   private past: Array<{ x: number; y: number }> = [];
   private spin = 0;
 
-  constructor(
-    scene: Phaser.Scene,
-    private readonly match: Match,
-  ) {
-    this.beach = new Beach(scene);
+  /** `keys` are the four people's pictures, Adorninho's first. */
+  constructor(scene: Phaser.Scene, look: Look, keys: readonly string[]) {
+    this.scenery = new Scenery(scene, look);
     this.sand = new Sand(scene);
-    const sheets = scene.cache.json.get('people') as Sheets;
-    this.figures = match.players.map((p) => new Figure(scene, sheets, p.id));
+    this.figures = keys.map((k) => new Figure(scene, sheetsOf(scene), k, LIGHT[look]));
     this.shadow = scene.add.ellipse(0, 0, 10, 4, 0x3a1c20, 0.6).setDepth(DEPTH.shadows + 0.5);
     this.marks = scene.add.graphics().setDepth(DEPTH.marks + 0.5);
     this.trail = scene.add.graphics();
@@ -38,25 +37,24 @@ export class Court {
   }
 
   /** `guide` draws what is there to help the player: the ring and the arrow. */
-  update(dt: number, guide: boolean): void {
-    const m = this.match;
-    this.beach.update(dt, m.t);
-    this.figures.forEach((f, i) => f.update(m.players[i]!));
+  update(now: Instant, dt: number, guide: boolean): void {
+    this.scenery.update(dt, now.t);
+    this.figures.forEach((f, i) => f.update(now.players[i]!));
     this.sand.update(dt);
-    this.drawBall(dt);
+    this.drawBall(now, dt);
     this.marks.clear();
     this.over.clear();
     if (!guide) return;
-    if (m.ring) this.drawRing(m.ring);
+    if (now.ring) this.drawRing(now.ring, now.ball!);
     // The arrow over Adorninho. Yellow means the player, and nobody else has one.
-    const { x, y } = place(m.hero.x, m.hero.d, m.hero.z);
-    const top = Math.round(y - 57 + Math.sin(m.t * 6));
+    const hero = now.players[0]!;
+    const { x, y } = place(hero.x, hero.d, hero.z);
+    const top = Math.round(y - 57 + Math.sin(now.t * 6));
     this.over.fillStyle(INK.dark, 1).fillTriangle(x - 6, top - 1, x + 6, top - 1, x, top + 7);
     this.over.fillStyle(INK.yellow, 1).fillTriangle(x - 4, top, x + 4, top, x, top + 5);
   }
 
-  private drawBall(dt: number): void {
-    const b = this.match.ball;
+  private drawBall({ ball: b, hot }: Instant, dt: number): void {
     this.ball.setVisible(b !== undefined);
     this.shadow.setVisible(b !== undefined);
     const g = this.trail.clear();
@@ -73,11 +71,10 @@ export class Court {
     if (this.past.length > 7) this.past.shift();
     if (pace < 3) return;
     g.setDepth(depthOf(b.d) + 0.9);
-    const hot = this.match.last?.shot === 'smash';
     this.past.slice(0, -1).forEach((p, i) => g.fillStyle(hot ? 0xffb060 : 0xfffadc, 0.12 + 0.08 * i).fillCircle(p.x, p.y, 1 + i * (hot ? 0.55 : 0.35)));
   }
 
-  private drawRing(r: Ring): void {
+  private drawRing(r: Ring, b: Flight): void {
     const { x, y } = place(r.x, r.d);
     const g = this.marks;
     const wide = 7 + 11 * (1 - r.k);
@@ -90,7 +87,6 @@ export class Court {
     ring(0, RING[r.kind], 1, 2);
     g.fillStyle(RING[r.kind], 0.5).fillEllipse(x, y, 11, 4.6);
     // Where the ball itself comes down, so that a lob can be judged.
-    const b = this.match.ball!;
     const down = after(b, untilSand(b));
     const to = place(down.x, down.d);
     g.fillStyle(INK.dark, 0.35).fillEllipse(to.x, to.y, 5, 2.4);

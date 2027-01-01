@@ -11,6 +11,7 @@ ground at 0, z is toward the viewer's side of the body. The pelvis sits at `root
 import math
 import numpy as np
 from PIL import Image
+import code_kit as code
 from sdf import Scene, finish, hx
 
 
@@ -42,6 +43,9 @@ HAIR = [
     ([(-3.5, 1.0, 7.6), (-4.6, -2.4, 8.6), (-5.8, -4.6, 9.4), (-7.8, -5.8, 11.0)], 2.9),
     ([(-7.0, -1.0, 4.5), (-8.0, -4.6, 6.0), (-8.8, -6.6, 7.0), (-10.2, -8.0, 8.6)], 2.8),
 ]
+
+# The tops there are (cast.py). A coded picture knows them all.
+PATTERNS = ('yoke', 'sleeves', 'plain', 'hoops', 'sash', 'chest')
 
 DEFAULT = dict(
     root=(0.0, 13.5),   # pelvis in pose space
@@ -390,45 +394,39 @@ def build(outfit='office', pose=None):
         t = -P['head_tilt']
         return x * math.cos(t) - q[:, 1] * math.sin(t), x * math.sin(t) + q[:, 1] * math.cos(t), z
 
+    def letters(pat, trim, x, y, z, torso, arm):
+        """Which of the outfit's three colours a pattern has at each point of the top: 0, 1 or 2."""
+        m = np.zeros(len(x), np.int8)
+        body = torso | arm
+        if pat == 'hoops':
+            m[body & (np.floor((y - 12.0) / 2.9).astype(int) % 2 == 0)] = 1
+        elif pat == 'sash':
+            m[torso & (np.abs((y - 18.2) - z * 0.95 * np.sign(x + 0.01)) < 1.9)] = 1
+        elif pat == 'chest':
+            m[torso & (y > 18.0) & (y < 20.2)] = 1
+            m[torso & (y > 15.6) & (y < 17.8)] = 2
+        elif pat == 'yoke':
+            m[torso & (y > 19.6)] = 1
+            m[torso & (y > 18.4) & (y <= 19.6)] = 2
+            m[arm] = 1
+        elif pat == 'sleeves':
+            m[arm] = 1
+        if trim:     # collar and cuffs
+            m[torso & (y > 23.6)] = 2
+        return m
+
     def dress(p, mat, names):
         m = mat.copy()
-        ja, jb, jc = names.index('jA'), names.index('jB'), names.index('jC')
         x, y, z = local(p)
-        body = (mat == ja)
+        body = mat == names.index('jA')
         r = np.hypot(x - 0.3, z)
         torso = body & (r < 6.6 * bulk) & (np.abs(z) < 5.6 * bulk + 0.2)
         arm = body & ~torso
-        if pat == 'stripes':
-            k = np.floor((np.degrees(np.arctan2(z, x)) + 360 + 13) / 28).astype(int) % 2
-            m[torso & (k == 0)] = jb
-            m[arm & (y < 20.2)] = jb
-        elif pat == 'tristripes':
-            k = np.floor((np.degrees(np.arctan2(z, x)) + 360 + 10) / 27).astype(int) % 3
-            m[torso & (k == 1)] = jb
-            m[torso & (k == 2)] = jc
-        elif pat == 'hoops':
-            k = np.floor((y - 12.0) / 2.9).astype(int) % 2
-            m[body & (k == 0)] = jb
-        elif pat == 'trihoops':
-            k = np.floor((y - 12.0) / 2.7).astype(int) % 3
-            m[body & (k == 1)] = jb
-            m[body & (k == 2)] = jc
-        elif pat == 'sash':
-            d = (y - 18.2) - z * 0.95 * np.sign(x + 0.01)
-            m[torso & (np.abs(d) < 1.9)] = jb
-        elif pat == 'chest':
-            m[torso & (y > 18.0) & (y < 20.2)] = jb
-            m[torso & (y > 15.6) & (y < 17.8)] = jc
-        elif pat == 'yoke':
-            m[torso & (y > 19.6)] = jb
-            m[torso & (y > 18.4) & (y <= 19.6)] = jc
-            m[arm] = jb
-        elif pat == 'sleeves':
-            m[arm] = jb
-        elif pat == 'halves':
-            m[body & (z > 0)] = jb
-        if P.get('trim'):     # collar and cuffs
-            m[torso & (y > 23.6)] = jc
+        if P.get('coded'):    # every pattern at once: the game picks the outfit (code_kit.py)
+            S.letters = np.stack([letters(k, True, x, y, z, torso, arm) for k in PATTERNS])
+        else:
+            ink = np.array([names.index(k) for k in ('jA', 'jB', 'jC')])
+            m[body] = ink[letters(pat, P.get('trim'), x, y, z, torso, arm)[body]]
         hxx, hyy, hzz = headspace(p)
         hr, sk = names.index('hair'), names.index('skin')
         if P.get('headband'):
@@ -638,9 +636,11 @@ def sprite(outfit='office', pose=None, ss=4, shift=0.0):
     roll = math.radians((pose or {}).get('roll', 0.0))
     if not roll:
         out, matpx, dpx = S.render(W, H, X0 - shift, Y0, ss=ss, overrides=ov)
-        im = finish(S, out, matpx, dpx, self_lines={'hair': 1.6})
+        coded = (pose or {}).get('coded')
+        trace = np.zeros((H, W, 3), int)
+        im = finish(S, out, matpx, dpx, self_lines={'hair': 1.6}, trace=trace)
         face(im, S, matpx, info, shift)
-        return im
+        return code.mark(im, S, matpx, trace, bool(pose.get('skirt')), bool(pose.get('visor'))) if coded else im
     px, py = pose['root']
     out, matpx, dpx = S.render(W, H, X0, Y0, ss=ss, overrides=ov, roll=roll, pivot=(px, py))
     im = finish(S, out, matpx, dpx, self_lines={'hair': 1.6})

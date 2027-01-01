@@ -47,20 +47,31 @@ VISOR = {'adorninho', 'menina', 'jujuba', 'duda', 'nina', 'capita', 'turista'}
 
 
 def pose_of(who, outfit, anim, i, way):
+    bare = anim.startswith('-')       # with nothing in his hand
+    anim = anim.lstrip('-')
     n, fn, _, _ = TA.ANIMS[anim]
     base = people.looks(who)
-    o = OUTFITS[outfit]
+    coded = outfit == 'coded'      # in no colours yet (code_kit.py)
+    o = OUTFITS['hibisco' if coded or outfit == 'aloha' else outfit]
+    own = outfit == 'aloha'       # Adorninho in his own shirt, before he has an outfit
     p = dict(base)
     keep = p.get('face')
     p.update(fn(i % n))
     p['body_yaw'], p['head_yaw'] = LEFT[way] if anim in BACKHANDED and way in LEFT else WAY[way]
     if keep and p.get('face', 'smile') == 'smile':
         p['face'] = keep
+    if own:
+        p['outfit'] = 'aloha'
+        if bare:
+            p.pop('racket', None)
+        return p
     p['mats'] = dict(base.get('mats', {}), jA=clubs.tones(o['a']), jB=clubs.tones(o['b']), jC=clubs.tones(o['c']), sh=clubs.tones(o['shorts']), rim=clubs.tones(o['rim'])[1:])
     p['pattern'], p['trim'] = o['pattern'], True
+    if coded:
+        p['coded'] = True
     if who in SKIRTED:
         p['skirt'] = (0, 0.5, 0.9, 0.5)[i % 4] if anim in ('run', 'back', 'side', 'smash', 'serve', 'celebrate') else 0.2
-        p['mats']['sh'] = clubs.tones(SKIRT[outfit])
+        p['mats']['sh'] = clubs.tones(SKIRT['hibisco' if coded else outfit])
     if who in VISOR:
         p['visor'] = True
         p['mats']['hat'] = clubs.tones(o['hat'])[1:]
@@ -75,7 +86,7 @@ _src = None
 def path_of(pose):
     global _src
     if _src is None:
-        _src = hashlib.sha1((open(os.path.join(HERE, 'figure.py')).read() + open(os.path.join(HERE, 'sdf.py')).read()).encode()).hexdigest()
+        _src = hashlib.sha1((open(os.path.join(HERE, 'figure.py')).read() + open(os.path.join(HERE, 'sdf.py')).read() + open(os.path.join(HERE, 'code_kit.py')).read().split('def sign')[0]).encode()).hexdigest()
     return os.path.join(CACHE, hashlib.sha1((_src + json.dumps(pose, sort_keys=True)).encode()).hexdigest() + '.png')
 
 
@@ -83,7 +94,7 @@ def _render(pose):
     path = path_of(pose)
     if not os.path.exists(path):
         tmp = path + '.%d' % os.getpid()
-        figure.sprite('kit', pose).save(tmp, 'PNG')
+        figure.sprite(pose.get('outfit', 'kit'), pose).save(tmp, 'PNG')
         os.replace(tmp, path)
     return path
 

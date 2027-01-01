@@ -41,7 +41,7 @@ export const GAME_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight'
 export const keys = new Keys();
 
 /** What a standard gamepad says now, or nothing if none is there. */
-export function readPad(pads: ReadonlyArray<Gamepad | null>): (Order & { ok: boolean }) | undefined {
+export function readPad(pads: ReadonlyArray<Gamepad | null>): (Order & { a: boolean; s: boolean }) | undefined {
   for (const p of pads) {
     if (!p?.connected) continue;
     const on = (i: number): boolean => p.buttons[i]?.pressed ?? false;
@@ -52,7 +52,8 @@ export function readPad(pads: ReadonlyArray<Gamepad | null>): (Order & { ok: boo
       // The bottom button and the left one are touch; the right one and the top one are power.
       touch: on(0) || on(2),
       power: on(1) || on(3),
-      ok: on(0),
+      a: on(0) || on(2),
+      s: on(1) || on(3),
     };
   }
   return undefined;

@@ -1,10 +1,13 @@
-import { AIM, BALL, COURT, MATCH, NET, PACE, REACH, SERVE, SHOTS, SKILL, TIMING, TIRED } from '../tuning';
+import { AIM, BALL, BLOCK, COURT, LEVELS, MATCH, NET, PACE, REACH, SERVE, SHOTS, SKILL, TIMING, TIRED } from '../tuning';
 import { type Flight, type Spot, advance, after, flight, outBy, shot, untilSand } from './ball';
 import { type Plan, choose, leaves, planFor, post } from './brain';
+import { skillOf } from './levels';
 import { RACKET, windUp } from './moves';
-import { type Key, Player, type Shot } from './player';
+import { type Id, personOf } from './people';
+import { HARD, type Key, Player, type Shot } from './player';
 import { type Rng, clamp, either, lerp, seeded } from './rng';
 import { Score, type Side, other } from './score';
+import { Tally } from './tally';
 
 /** What the player's hands say: the stick (down is positive), and whether each button is held. */
 export interface Order {
@@ -23,7 +26,7 @@ export type MatchEvent =
   | { what: 'dive' | 'jump' | 'toss'; by: Player }
   | { what: 'land'; x: number; d: number; hard: number }
   | { what: 'net' | 'cord'; x: number }
-  | { what: 'leave'; by: Player }
+  | { what: 'call'; by: Player; say: 'mine' | 'yours' | 'leave' }
   | { what: 'point'; to: Side; why: Reason; won: 'point' | 'game' | 'match'; by: Player }
   | { what: 'ready' };
 
@@ -41,7 +44,23 @@ interface Options {
   /** The game plays Adorninho too. */
   auto?: boolean;
   games?: number;
+  /** Adorninho, his partner and the two across the net. */
+  people?: readonly [Id, Id, Id, Id];
+  /** Which of the five classes it is: how fast the ball is and how good they are. */
+  level?: number;
 }
+
+/** What a match has to remember to go on after the page was closed: everything but the rally itself. */
+export interface Saved {
+  games: [number, number];
+  points: [number, number];
+  score: number;
+  /** A ball was in the air, and how often one was left like that before. */
+  live: boolean;
+  quits: number;
+  tally: ReturnType<Tally['saved']>;
+}
+export const PAIRS = ['adorninho', 'menina', 'tranca', 'nina'] as const satisfies readonly Id[];
 
 /**
  * One match, in fixed steps, with no picture and no sound. The same seed and the same orders
@@ -63,8 +82,13 @@ export class Match {
   turn: Side = 0;
   /** Hits since the serve, with it. */
   rally = 0;
-  longest = 0;
   points = 0;
+  readonly tally = new Tally();
+  readonly level: number;
+  /** Rallies walked out of. The first is played again, and after that they are lost. */
+  quits = 0;
+  /** When the ball was last hit, on the match's clock. */
+  hitAt = 0;
   /** The bar of a serve being held, from 0 to 1. */
   charge?: number;
   ended?: { to: Side; why: Reason; won: 'point' | 'game' | 'match' };
@@ -76,17 +100,19 @@ export class Match {
   /** What each of them is going to do about this ball, and when they set off. */
   private plans = new Map<Player, Plan & { from: number; good: number }>();
   private taker?: Player;
-  private hitAt = 0;
+
   /** The half Adorninho's partner looks after. */
   private half: 1 | -1 = -1;
   private dead = false;
   private spots: Spot[] = [];
 
-  constructor({ seed, auto = false, games }: Options) {
+  constructor({ seed, auto = false, games, people = PAIRS, level = 0 }: Options) {
+    this.level = level;
     this.rng = seeded(seed);
     this.auto = auto;
     this.score = new Score(games);
-    this.players = [new Player('adorninho', 'ADO', 0, SKILL.hero), new Player('menina', 'BIA', 0, SKILL.mate), new Player('tranca', 'TRA', 1, SKILL.rival), new Player('nina', 'NIN', 1, SKILL.rival)];
+    const [a, b, c, d] = people.map(personOf) as [ReturnType<typeof personOf>, ReturnType<typeof personOf>, ReturnType<typeof personOf>, ReturnType<typeof personOf>];
+    this.players = [new Player(a.id, a.code, 0, SKILL.hero), new Player(b.id, b.code, 0, skillOf(b, 'mate', level)), new Player(c.id, c.code, 1, skillOf(c, 'rival', level)), new Player(d.id, d.code, 1, skillOf(d, 'rival', level))];
     this.line();
     this.players.forEach((p, i) => Object.assign(p, this.spots[i]));
   }
@@ -104,6 +130,22 @@ export class Match {
   /** It is Adorninho's serve, and the player's to hit. */
   get mine(): boolean {
     return this.phase === 'serve' && this.server === this.hero && !this.auto;
+  }
+
+  saved(): Saved {
+    const live = (this.phase === 'toss' || this.phase === 'rally') && !this.dead;
+    return { games: [...this.score.games], points: [...this.score.points], score: this.points, live, quits: this.quits, tally: this.tally.saved() };
+  }
+
+  /** Goes on from there, before anything has been played. Closing the page must never be better than playing on. */
+  restore(s: Saved): void {
+    this.score.restore(s.games, s.points);
+    this.points = s.score;
+    this.tally.restore(s.tally);
+    this.quits = s.quits + (s.live ? 1 : 0);
+    if (s.live && this.quits > 1 && this.score.award(1) === 'match') this.phase = 'over';
+    this.line();
+    this.players.forEach((p, i) => Object.assign(p, this.spots[i]));
   }
 
   take(): MatchEvent[] {
@@ -134,6 +176,15 @@ export class Match {
     this.players.forEach((p) => this.move(p, dt));
   }
 
+  /** Puts a ball in play as if somebody had just hit it there. The tips begin so. */
+  feed(by: Player, how: Shot, to: Spot, air: number): void {
+    const from = { x: by.x - 0.4, d: by.d + (by.side === 0 ? 0.2 : -0.2), z: how === 'smash' ? 2.3 : 1.2 };
+    Object.assign(this, { phase: 'rally', since: 0, rally: 2, dead: false, last: { by, shot: how }, turn: other(by.side), hitAt: this.t });
+    this.ball = shot(from, to, air, AIM.clear);
+    this.events.push({ what: 'hit', by, shot: how, good: 1, ...from });
+    this.incoming();
+  }
+
   // ------------------------------------------------------------------ the serve
 
   /** Where everybody stands for a serve. */
@@ -156,7 +207,7 @@ export class Match {
   private serve(dt: number): void {
     const s = this.server;
     if (!this.mine) {
-      if (this.since > SERVE.wait) this.toss(lerp(0.3, 0.88, this.rng()), either(this.rng) * 0.9);
+      if (this.since > SERVE.wait) this.toss(clamp(s.skill.serve + 0.3 * either(this.rng), 0.1, 0.9), either(this.rng) * 0.9);
       return;
     }
     if (this.charge === undefined) return;
@@ -174,6 +225,7 @@ export class Match {
     this.full = 0;
     this.phase = 'toss';
     this.since = 0;
+    this.tally.fresh();
     const [hand] = RACKET[s.side].serve!;
     const left = windUp('serve');
     const to = { x: s.x + hand, d: s.d + (s.side === 0 ? 0.15 : -0.15), z: SERVE.high };
@@ -229,6 +281,7 @@ export class Match {
       if (this.dead) return;
       Object.assign(b, { z: NET.high + 0.05, vx: b.vx * 0.7, vd: b.vd * NET.cord.pace, vz: NET.cord.up });
       this.events.push({ what: 'cord', x: b.x });
+      this.tally.clip(this.last?.by === this.hero);
       // It is not where anybody was going to hit it any more.
       for (const p of this.pair(this.turn)) if (p.swing && !p.swing.struck) this.free(p);
       this.incoming();
@@ -285,9 +338,11 @@ export class Match {
         hold = c.hold;
       }
       const high = s.ball.z >= REACH.over;
-      how = s.stroke === 'dive' ? 'dive' : high ? (s.key === 'power' ? 'smash' : 'drop') : s.key === 'power' ? 'volley' : hold ? 'lob' : 'drop';
+      const up = s.stroke === 'gancho' || s.stroke === 'veronica' ? s.stroke : 'smash';
+      how = s.stroke === 'dive' ? 'dive' : high ? (s.key === 'power' ? up : 'drop') : s.key === 'power' ? (s.stroke === 'block' ? 'block' : 'volley') : hold ? 'lob' : 'drop';
       air = SHOTS[how as Exclude<Shot, 'serve'>].air;
     }
+    air *= LEVELS[this.level]!.air;
     const kind = SHOTS[how];
     const steer = Math.hypot(aim.x, aim.y) > 0.2;
     const bad = 1 - good;
@@ -301,7 +356,10 @@ export class Match {
     this.ball = shot(s.ball, to, air, clear);
     this.last = { by: p, shot: how };
     this.rally++;
-    if (p === this.hero) this.points += MATCH.score.hit;
+    if (p === this.hero) {
+      this.points += MATCH.score.hit;
+      this.tally.hit(how);
+    }
     this.turn = other(p.side);
     this.hitAt = this.t;
     this.players.forEach((q) => (q.armed = undefined));
@@ -323,9 +381,10 @@ export class Match {
     const first = Math.abs(a.late - c.late) > 0.12 ? a.late < c.late : far[0]! <= far[1]! + (human ? 0.4 : 0);
     const who = pair[first ? 0 : 1];
     this.taker = who;
+    if (human && this.rally > 1 && Math.abs(plans[first ? 0 : 1]!.spot.x) < MATCH.middle && outBy(after(b, untilSand(b))) <= 0) this.events.push({ what: 'call', by: this.mate, say: who === this.hero ? 'yours' : 'mine' });
     if (human && who === this.hero) return;
     if (leaves(b, who.skill, this.rng)) {
-      this.events.push({ what: 'leave', by: who });
+      this.events.push({ what: 'call', by: who, say: 'leave' });
       return;
     }
     const tired = TIRED.each * Math.max(0, this.rally - TIRED.after);
@@ -357,14 +416,14 @@ export class Match {
     if (this.dead) return;
     this.dead = true;
     const deciding = this.score.deciding;
+    this.tally.point(this, to, why);
     const won = this.score.award(to);
     const { by, shot: how } = this.last!;
-    this.longest = Math.max(this.longest, this.rally);
     if (to === 0) {
       const S = MATCH.score;
       this.points += S.point + (deciding ? S.deciding : 0) + (won !== 'point' ? S.game : 0) + (won === 'match' ? S.match : 0);
-      if (by === this.hero && why === 'winner') this.points += S.winner;
-      if (by === this.hero && how === 'serve') this.points += S.ace;
+      if (by === this.hero && why === 'winner') this.points += S.winner + (how === 'gancho' || how === 'veronica' ? S.hook : 0);
+      if (by === this.hero && why === 'ace') this.points += S.ace;
     }
     this.ended = { to, why, won };
     this.phase = won === 'match' ? 'over' : 'point';
@@ -434,6 +493,7 @@ export class Match {
   /** After the point: the winners jump, the others look at their feet, and then all walk back. */
   private rest(p: Player, dt: number): void {
     const e = this.ended;
+    if (e?.won === 'game' && e.to === p.side && this.since > MATCH.tap.after) return this.tap(p, dt);
     if (e) {
       p.vx = p.vd = 0;
       p.pose(e.to === p.side ? 'celebrate' : 'sad');
@@ -444,6 +504,22 @@ export class Match {
     p.z = 0;
     p.go(dt, this.spots[this.players.indexOf(p)]!, PACE.walk);
     p.legs(dt);
+  }
+
+  /** A game won: the pair come together and tap rackets, one with his back to us. */
+  private tap(p: Player, dt: number): void {
+    const [a, b] = this.pair(p.side);
+    const left = a.x < b.x ? a : b;
+    const mid = { x: (a.x + b.x) / 2, d: (a.d + b.d) / 2 };
+    p.z = 0;
+    const far = Math.abs(a.x - b.x) > MATCH.tap.apart * 2 + 0.3 || Math.abs(a.d - b.d) > 0.3;
+    if (far) {
+      p.go(dt, { x: mid.x + (p === left ? -1 : 1) * MATCH.tap.apart, d: mid.d }, PACE.walk);
+      return p.legs(dt);
+    }
+    p.vx = p.vd = 0;
+    p.pose('tap', p === left ? '@l' : '');
+    p.clock += dt;
   }
 
   /** Adorninho goes where the stick points. While a button is held it aims, and he only drifts to the ball. */
@@ -488,7 +564,8 @@ export class Match {
     const reach = human ? REACH.dive + REACH.vain : REACH.dive;
     const m = p.meet(b, a.key, reach);
     if (!m) return;
-    const { stroke } = p.strokeFor(m, m.far, a.key);
+    const hard = HARD.has(this.last!.shot);
+    const { stroke } = p.strokeFor(m, m.far, a.key, hard);
     if (m.t > windUp(stroke)) return;
     if (!human && stroke === 'dive' && this.rng() > p.skill.dive) {
       this.plans.delete(p);
@@ -499,11 +576,15 @@ export class Match {
     if (human) {
       const { good: g, how } = this.timing(this.t - a.at + m.t);
       good = g;
-      if (m.far <= REACH.dive) this.events.push({ what: 'timing', by: p, how });
+      if (m.far <= REACH.dive) {
+        this.events.push({ what: 'timing', by: p, how });
+        this.tally.timed(how);
+      }
     }
     if (m.far > REACH.easy) good -= 0.12;
     if (stroke === 'dive') good = Math.max(0.35, good * 0.72);
-    p.begin(m, a.key, clamp(good, 0, 1));
+    if (stroke === 'block') good = Math.max(good, human ? BLOCK.good : good);
+    p.begin(m, a.key, clamp(good, 0, 1), hard);
     this.plans.delete(p);
     if (stroke === 'dive') this.events.push({ what: 'dive', by: p });
     else if (m.z > 2.2) this.events.push({ what: 'jump', by: p });

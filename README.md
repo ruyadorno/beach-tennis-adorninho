@@ -2,9 +2,11 @@
 
 Two-a-side beach tennis with Adorninho, in the console of [Adorninho's Escape](https://github.com/ruyadorno/fuga-de-adorninho).
 
-**Status: proof of concept.** One match can be played, best of three games on the beach: Adorninho and Bia against Trança and Nina, in English, Portuguese and French. The classes, the other courts, partners and outfits, the album and the rest are still mockups.
+**Play it: https://ruyadorno.com/beach-tennis-adorninho/** In English, Portuguese and French, on a phone, with a keyboard or with a gamepad.
 
-![The proof of concept](docs/design/poc.png)
+![A match, the arena, the partners and the champions](docs/game.png)
+
+Pick an outfit and one of 31 partners, and climb the five classes: D and C on the beach, B and A in the arena, and PRO in the final. One match lost ends the run. There are practice, a story, tips that play themselves, replays of the best points, an album of twenty stickers, the five best runs under three letters, and postcards to share.
 
 ## Playing it
 
@@ -30,15 +32,28 @@ The ball never bounces: a side has one touch to send it back. Points go 15, 30, 
 
 ## How it is built
 
-- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the flight of the ball, `player.ts` how a racket meets it, `brain.ts` how everybody but Adorninho decides, `score.ts` the score. The same seed and the same orders always play the same match.
-- `src/tuning.ts`: every speed, distance and timing, and how good the partner and the rivals are.
+- `src/game/`: the rules, with no picture and no sound. `match.ts` is a whole match in fixed steps, `ball.ts` the flight of the ball, `player.ts` how a racket meets it, `brain.ts` how everybody but Adorninho decides, `score.ts` the score. `run.ts` is the climb, `people.ts` who everybody is and what they are good at, `outfits.ts` and `dye.ts` what they wear, `tally.ts` and `stickers.ts` what was done and what it earns, `replay.ts` the tape, `tips.ts` the tips. The same seed and the same orders always play the same match.
+- `src/tuning.ts`: every speed, distance and timing, and how good each class is.
 - `src/input/`: the joystick, the two buttons, the keyboard and the gamepad, as one order for the match.
-- `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console. `src/audio/`: sound and music, made on the spot. The songs are borrowed from the beach soccer game for now.
-- `public/assets/` is painted by `python3 tools/art/export.py`.
+- `src/scenes/` and `src/views/`: the pictures. `src/ui/`: the console, the postcards, sharing, installing and playing with no network. `src/audio/`: sound and music, made on the spot.
+- `src/strings/`: the words, a file for each language.
+- `src/storage.ts`: what the browser keeps: the run, the match in it, the album, the best runs, the settings.
 
-`?debug` in the address hands the game to the console as `game`. With it, `&auto` lets the game play Adorninho and `&seed=3` repeats a match. `?match` skips the title.
+`?debug` in the address hands the game to the console as `game`. With it, `&match` goes straight to one, `&level=4` picks the class (0 to 4), `&auto` lets the game play Adorninho and `&seed=3` repeats a match. A game played that way is kept apart and earns nothing.
 
 Before a commit: `npm run lint && npm run typecheck && npm test && npm run build`.
+
+## Putting it out
+
+A push to `main` that passes every check goes to GitHub Pages (`.github/workflows/deploy.yml`). A change players can notice raises `version` in `package.json` and `package-lock.json`, which the title shows.
+
+## Drawing
+
+```
+python3 tools/art/export.py            # everything in public/assets, or name parts: court, bits, people
+```
+
+Everybody is painted once in an outfit of flat regions, and dyed when loaded, so a change to a move means painting all 32 again (about half an hour).
 
 ## Drawing the mockups
 
@@ -64,4 +79,4 @@ python3 tools/art/boards.py OUT
 
 ## License
 
-Copyright © 2026 Ruy Adorno. All rights reserved until the license files are added.
+Source-available, not open source: the code is under the PolyForm Noncommercial License 1.0.0, and the art, the music, the words and Adorninho are all rights reserved. [LICENSE.md](LICENSE.md) says which is which.

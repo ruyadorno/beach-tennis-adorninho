@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { VIEW } from '../config';
 import type { Intent } from '../input/intents';
+import { SERVE } from '../tuning';
 
 /** The joystick or a button, for hints that point at them. */
 export type Hint = Intent | 'stick';
@@ -70,4 +71,14 @@ export class Layer {
     });
     return labels;
   }
+}
+
+/** The bar of a serve under somebody's feet: green is hard and safe. */
+export function serveBar(g: Phaser.GameObjects.Graphics, x0: number, y0: number, charge: number, floor = VIEW - 8): void {
+  const w = 40;
+  const [x, y] = [Math.round(x0 - w / 2), Math.round(Math.min(y0 + 6, floor))];
+  const [lo, hi] = SERVE.best;
+  g.fillStyle(INK.dark, 1).fillRect(x - 1, y - 1, w + 2, 6);
+  g.fillStyle(0x4a3a78, 1).fillRect(x, y, w, 4).fillStyle(0x2f7a58, 1).fillRect(x + w * lo, y, w * (hi - lo), 4);
+  g.fillStyle(charge > hi ? 0xff4a3a : charge >= lo ? 0x46d873 : INK.yellow, 1).fillRect(x, y, Math.round(w * charge), 4);
 }

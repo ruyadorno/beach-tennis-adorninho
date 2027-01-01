@@ -9,6 +9,7 @@ class AppState {
   musicOn = true;
   /** True while a match is up, and so can be started again. */
   inMatch: () => boolean = () => false;
+  inPractice: () => boolean = () => false;
   private readonly listeners = new Set<Listener>();
   private readonly commandListeners = new Set<(c: Command) => void>();
 

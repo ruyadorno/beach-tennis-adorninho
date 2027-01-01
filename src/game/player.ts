@@ -5,7 +5,11 @@ import { clamp } from './rng';
 import type { Side } from './score';
 
 export type Key = 'touch' | 'power';
-export type Shot = 'serve' | 'volley' | 'drop' | 'lob' | 'smash' | 'dive';
+export type Shot = 'serve' | 'volley' | 'drop' | 'lob' | 'smash' | 'gancho' | 'veronica' | 'block' | 'dive';
+/** Shots that come down on them. */
+export const HARD: ReadonlySet<Shot> = new Set<Shot>(['smash', 'gancho', 'veronica']);
+/** Strokes that go up for the ball. */
+const UP: ReadonlySet<Stroke> = new Set<Stroke>(['serve', 'smash', 'gancho', 'veronica']);
 
 /** A racket on its way to the ball. */
 export interface Swing {
@@ -83,14 +87,21 @@ export class Player {
     this.d = this.side === 0 ? clamp(this.d, back, near) : clamp(this.d, COURT.long - near, COURT.long - back);
   }
 
-  /** The stroke for a ball at that height, on that side of the body, so far away. */
-  strokeFor(ball: Point3, far: number, key: Key): { stroke: Stroke; turn: Turn } {
+  /** The stroke for a ball at that height, on that side of the body, so far away. `hard` is one that was smashed at him. */
+  strokeFor(ball: Point3, far: number, key: Key, hard = false): { stroke: Stroke; turn: Turn } {
     const dx = ball.x - this.x;
     // Their right hand is on our left. The racket is in the right hand, always.
     const other = this.side === 0 ? dx < -0.25 : dx < -0.35;
     const back = this.side === 0 ? other : dx > 0.05;
     if (far > REACH.stand) return { stroke: 'dive', turn: other ? '@l' : '' };
-    if (ball.z >= REACH.over) return { stroke: 'smash', turn: '' };
+    if (ball.z >= REACH.over) {
+      const behind = this.side === 0 ? this.d - ball.d : ball.d - this.d;
+      // A ball that is past him, or that he is still running back for.
+      const going = this.side === 0 ? -this.vd : this.vd;
+      if (behind > REACH.past || (going > REACH.going && behind > -0.8)) return { stroke: 'gancho', turn: '' };
+      return { stroke: (this.side === 0 ? -dx : dx) > REACH.across ? 'veronica' : 'smash', turn: '' };
+    }
+    if (hard) return { stroke: 'block', turn: '' };
     if (ball.z >= REACH.stoop) return { stroke: back ? 'backhand' : 'forehand', turn: '' };
     return { stroke: key === 'touch' ? 'lob' : 'drop', turn: other ? '@l' : '' };
   }
@@ -120,11 +131,13 @@ export class Player {
   }
 
   /** The arm goes. Late, it starts part of the way through. */
-  begin(m: Meeting, key: Key, good: number): void {
-    const { stroke, turn } = this.strokeFor(m, m.far, key);
+  begin(m: Meeting, key: Key, good: number, hard = false): void {
+    const { stroke, turn } = this.strokeFor(m, m.far, key, hard);
+    // A hook takes the ball from behind him.
+    const back = stroke === 'gancho' ? (this.side === 0 ? 0.35 : -0.35) : 0;
     const [hand] = RACKET[this.side][stroke + turn] ?? [0, 0];
     const vain = m.far > REACH.dive;
-    this.swing = { stroke, turn, key, left: m.t, clock: Math.max(0, windUp(stroke) - m.t), ball: { x: m.x, d: m.d, z: m.z }, feet: { x: m.x - hand, d: m.d }, good, struck: false, vain };
+    this.swing = { stroke, turn, key, left: m.t, clock: Math.max(0, windUp(stroke) - m.t), ball: { x: m.x, d: m.d, z: m.z }, feet: { x: m.x - hand, d: m.d + back }, good, struck: false, vain };
     this.armed = undefined;
   }
 
@@ -138,7 +151,7 @@ export class Player {
     this.turn = s.turn;
     this.clock = s.clock;
     const high = s.ball.z - (RACKET[this.side][s.stroke + s.turn]?.[1] ?? 0);
-    const jump = s.stroke === 'smash' || s.stroke === 'serve' ? Math.max(0, high) : 0;
+    const jump = UP.has(s.stroke) ? Math.max(0, high) : 0;
     this.z = jump * Math.max(0, 1 - (s.left / 0.28) ** 2);
     if (!s.struck && !s.vain && s.left > 0) {
       const [dx, dd] = [s.feet.x - this.x, s.feet.d - this.d];

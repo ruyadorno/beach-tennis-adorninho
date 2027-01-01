@@ -77,9 +77,9 @@ def sand(place):
     return _c[key]
 
 
-def beach(out, t, still=None):
+def beach(out, t, still=None, mood='noon'):
     """still: 'back' is what is behind the waves, 'front' what is before them. The game draws the waves itself."""
-    sky, clouds, coast, sea = (art('beach-noon-' + k) for k in ('sky', 'clouds', 'coast', 'sea'))
+    sky, clouds, coast, sea = (art('beach-%s-%s' % (mood, k)) for k in ('sky', 'clouds', 'coast', 'sea'))
     hz = 30
     if still == 'front':
         return shore(out, t)

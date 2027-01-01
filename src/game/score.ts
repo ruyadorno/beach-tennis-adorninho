@@ -28,6 +28,12 @@ export class Score {
     return (this.games[0] + this.games[1]) % 4;
   }
 
+  /** Goes on from a score that was kept. */
+  restore(games: readonly [number, number], points: readonly [number, number]): void {
+    Object.assign(this.games, games);
+    Object.assign(this.points, points);
+  }
+
   /** A point to one side. Says what else that won. */
   award(side: Side): 'point' | 'game' | 'match' {
     if (this.winner !== undefined) return 'match';
