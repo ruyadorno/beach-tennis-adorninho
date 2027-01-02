@@ -43,6 +43,12 @@ describe('the pictures the game loads', () => {
     const m = JSON.parse(readFileSync(new URL('../manifest.webmanifest', root), 'utf8')) as { icons: Array<{ src: string; sizes: string }> };
     for (const i of m.icons) expect(size(`../${i.src}`).join('x')).toBe(i.sizes);
   });
+  it('is an app of its own beside the other games of the site', () => {
+    const m = JSON.parse(readFileSync(new URL('../manifest.webmanifest', root), 'utf8')) as { id?: string; start_url: string };
+    const start = new URL(m.start_url, 'https://ruyadorno.com/beach-tennis-adorninho/manifest.webmanifest');
+    // A browser reads `id` from the root of the site, not from the game's folder: "." is the same app for every game there.
+    expect(m.id === undefined ? start.href : new URL(m.id, start.origin).href).toBe('https://ruyadorno.com/beach-tennis-adorninho/');
+  });
   it('keeps the whole court in the view', () => {
     for (const x of [-4, 4]) for (const d of [0, 16]) {
       const p = place(x, d);

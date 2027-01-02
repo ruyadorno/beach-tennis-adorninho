@@ -1,6 +1,6 @@
 {
   "name": "beach-tennis-adorninho",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Adorninho's Beach Tennis: two-a-side beach tennis in the browser.",
   "type": "module",
